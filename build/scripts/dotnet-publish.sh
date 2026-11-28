@@ -14,7 +14,6 @@ projects_to_publish=$(dotnet package list --project release.slnf --no-restore --
 for project in $projects_to_publish
 do
     short_name=$(echo "$project" | sed -nE 's/^(.*)\/.*\.csproj/\1/p')
-    echo "Publishing $short_name for extra DLLs..."
     dotnet publish --configuration Release --no-build --no-self-contained "$project"
     # copy non-mod DLLs only
     pub_root="$short_name/bin/Release/net6.0/publish"
