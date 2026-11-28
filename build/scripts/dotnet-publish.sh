@@ -8,7 +8,7 @@
 shopt -s extglob
 
 # get (relative path to) projects with nuget references, via filter
-projects_to_publish=$(dotnet package list --project build/filters/release.slnf --no-restore --format json\
+projects_to_publish=$(dotnet package list --project release.slnf --no-restore --format json\
     | jq -r '.projects.[] | select(.frameworks[0].topLevelPackages != null) | .path'\
     | xargs realpath --relative-to=".")
 for project in $projects_to_publish
