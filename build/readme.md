@@ -20,23 +20,19 @@ The assemblies required to build and test my code are hosted at an undisclosed U
 >[!NOTE]
 > MelonLoader assemblies are not stripped, because some testing code relies on it to run. It's not a big deal since it's still free software.
 
-# This folder contents
-This file, .NET solution filters, and helper bash scripts (mostly for the build process).
-
 ## Filters
-This subfolder contains [solution filters](https://learn.microsoft.com/en-us/visualstudio/msbuild/solution-filters?view=visualstudio) used to filter out some projects from the builds to not waste resources; filters are named after the config they're used with.
+Some projects are not used for end-user assets:
+- [`Experimental`](../Experimental/) is never built via CI — its sole purpose is to be there when I need to drop a test patch (probably named `XddPatch`) somewhere to test something without messing up any other existing mods.
+- [`Tests`](../Tests/) are only built in `Debug` to run the tests, not in `Release`.
+- Rest of the projects are regular mods and are build in both configs: `Debug` first to ensure they do build (and to test some of them), then `Release` to produce the actual binaries to publish.
 
-- [`Experimental`](../Experimental/) is never build via CI — its sole purpose is to be there when I need to drop a test patch (probably named `XddPatch`) somewhere to test something without messing up any other existing mods.
-- [`Tests`](../Tests/) are only build in `Debug` to run the tests, not in `Release`.
-- Rest of the projects are regular mods and are build in both configs: `Debug` first to ensure they do build, then `Release` to produce the actual binaries to publish.
-
->[!TIP]
->Don't forget to update the filters when adding a new mod to the solution.
-
-TODO: waiting for [.NET 11 SDK](https://github.com/dotnet/core/blob/main/release-notes/11.0/preview/preview3/sdk.md#solution-filters-can-now-be-edited-from-the-cli) to instead create these programmatically in a better way — by removing one or two projects instead of listing all others to be included.
+To omit Experimental/Tests from builds, `slnf` — solution filters are used. These are created inside the workflow in place of the solution containing all the projects.
 
 Solution filters are, by Microsoft customs, JSON with comments. The only purpose of `.vscode` folder and `.gitattributes` file is to make the environment aware of that and enable syntax checks.
-<!-- inb4 i'll forget to update this section when i'll add more stuff there -->
+<!-- inb4 i'll forget to update this section when i'll add more stuff there; UPD: it's not like they are checked in now-->
+
+# This folder contents
+This file and helper bash scripts (mostly for the build process).
 
 ## Scripts
 While the steps are supposed to be atomic, I don't really like writing bash inside YAML without my beloved [Shellcheck](https://www.shellcheck.net/) or even syntax highlighting, so basically:
@@ -58,4 +54,4 @@ The scripts assume the build happens directly in the repo's root folder, as the 
 - `UserLibs` folder contains supporting libraries some of the mods use
 - root of the archive contains brief documentation and licensing information
 
-Other files created in the process are left as is after their use. This includes DLL checksums and release notes template.
+Other files created in the process are left as is after their use. This includes DLL checksums, release notes template, and dynamically created filters.

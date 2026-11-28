@@ -31,14 +31,16 @@ jobs:
       run: curl -u "runner:$PASS" "$URL" --output references.zip
     - name: Unpack external dependencies
       run: unzip references.zip -d references/
+    - name: Create solution filters
+      run: bash build/scripts/create-filters.sh
     - name: Restore NuGet dependencies
       run: dotnet restore
     - name: Debug build for testing
-      run: dotnet build -c Debug --no-restore build/filters/debug.slnf
+      run: dotnet build -c Debug --no-restore debug.slnf
     - name: Test
       run: dotnet test --no-build --verbosity normal
     - name: Release build for packing
-      run: dotnet build -c Release --no-restore build/filters/release.slnf
+      run: dotnet build -c Release --no-restore release.slnf
     # supposed to be run on a worker, so just dump it into a subfolder "release" in repo's root LULE
     - name: Create folder structure
       run: mkdir --verbose release release/Mods release/UserLibs

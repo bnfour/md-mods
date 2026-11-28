@@ -8,13 +8,12 @@
 shopt -s extglob
 
 # get (relative path to) projects with nuget references, via filter
-projects_to_publish=$(dotnet package list --project build/filters/release.slnf --no-restore --format json\
+projects_to_publish=$(dotnet package list --project release.slnf --no-restore --format json\
     | jq -r '.projects.[] | select(.frameworks[0].topLevelPackages != null) | .path'\
     | xargs realpath --relative-to=".")
 for project in $projects_to_publish
 do
     short_name=$(echo "$project" | sed -nE 's/^(.*)\/.*\.csproj/\1/p')
-    echo "Publishing $short_name for extra DLLs..."
     dotnet publish --configuration Release --no-build --no-self-contained "$project"
     # copy non-mod DLLs only
     pub_root="$short_name/bin/Release/net6.0/publish"
