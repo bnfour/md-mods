@@ -20,9 +20,6 @@ The assemblies required to build and test my code are hosted at an undisclosed U
 >[!NOTE]
 > MelonLoader assemblies are not stripped, because some testing code relies on it to run. It's not a big deal since it's still free software.
 
-# This folder contents
-This file, .NET solution filters, and helper bash scripts (mostly for the build process).
-
 ## Filters
 Some projects are not used for end-user assets:
 - [`Experimental`](../Experimental/) is never built via CI — its sole purpose is to be there when I need to drop a test patch (probably named `XddPatch`) somewhere to test something without messing up any other existing mods.
@@ -33,6 +30,9 @@ To omit Experimental/Tests from builds, `slnf` — solution filters are used. Th
 
 Solution filters are, by Microsoft customs, JSON with comments. The only purpose of `.vscode` folder and `.gitattributes` file is to make the environment aware of that and enable syntax checks.
 <!-- inb4 i'll forget to update this section when i'll add more stuff there; UPD: it's not like they are checked in now-->
+
+# This folder contents
+This file and helper bash scripts (mostly for the build process).
 
 ## Scripts
 While the steps are supposed to be atomic, I don't really like writing bash inside YAML without my beloved [Shellcheck](https://www.shellcheck.net/) or even syntax highlighting, so basically:
