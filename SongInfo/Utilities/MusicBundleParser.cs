@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 using K4os.Compression.LZ4;
@@ -9,14 +10,12 @@ using K4os.Compression.LZ4;
 using Bnfour.MuseDashMods.SongInfo.Extensions;
 using Bnfour.MuseDashMods.SongInfo.Exceptions;
 using Bnfour.MuseDashMods.SongInfo.Data;
-using System.Linq;
 
 namespace Bnfour.MuseDashMods.SongInfo.Utilities;
 
 internal class MusicBundleParser(string bundlePath)
 {
     // the actual duration float starts 20 bytes earlier
-    // might break if more than one AudioClip (or non-code asset in general) is ever packed into a bundle
     private static readonly byte[] Pattern = Encoding.ASCII.GetBytes("archive:/");
 
     // used to report parsing errors via exceptions
@@ -27,6 +26,9 @@ internal class MusicBundleParser(string bundlePath)
         // assume the file exists, check is done before calling
         using (var bundleFileStreamReader = new StreamReader(bundlePath))
         {
+            // stores the blocks already read for this file
+            Dictionary<BundleBlockMeta, byte[]> blockCache = new();
+
             var bundleFileStream = bundleFileStreamReader.BaseStream;
             // parse the header
             var fileMagic = bundleFileStream.ReadString();
@@ -113,9 +115,7 @@ internal class MusicBundleParser(string bundlePath)
 
                 // find the blocks that contain the DirectoryInfo bytes
                 // (one in most cases)
-                var directoryInfoContainingBlocks = blocksMeta.Where(b =>
-                    (b.DecompressedOffset <= directoryInfoOffset && directoryInfoOffset <= (b.DecompressedOffset + b.DecompressedSize))
-                    || (b.DecompressedOffset <= (directoryInfoOffset + directoryInfoSize) && (directoryInfoOffset + directoryInfoSize) <= (b.DecompressedOffset + b.DecompressedSize)));
+                var directoryInfoContainingBlocks = ContainingBlocks(blocksMeta, directoryInfoOffset, directoryInfoSize);
                 ThrowIfNot(directoryInfoContainingBlocks.Any());
 
                 // offset to data start + offset to AudioClip's data from here
@@ -125,7 +125,7 @@ internal class MusicBundleParser(string bundlePath)
                 {
                     foreach (var block in directoryInfoContainingBlocks)
                     {
-                        directoryInfoStream.Write(bundleFileStream.ReadBlock(block));
+                        directoryInfoStream.Write(LoadBlock(bundleFileStream, block, blockCache));
                     }
                     directoryInfoStream.Seek(directoryInfoOffset - directoryInfoContainingBlocks.First().DecompressedOffset, SeekOrigin.Begin);
 
@@ -150,7 +150,9 @@ internal class MusicBundleParser(string bundlePath)
                     var tree = directoryInfoStream.ReadByte();
                     ThrowIfNot(tree == 1);
 
+                    // ====================================
                     // SWITCH TO LITTLE-ENDIAN HAPPENS HERE
+                    // ====================================
 
                     var typeCount = directoryInfoStream.ReadInt(true);
                     int audioClipIndex = -1;
@@ -191,16 +193,14 @@ internal class MusicBundleParser(string bundlePath)
                     }
 
                     // finally, we have the offset at which the AudioClip's meta is actually stored
-                    var dataContainingBlocks = blocksMeta.Where(b =>
-                        (b.DecompressedOffset <= finalDataOffset && finalDataOffset <= (b.DecompressedOffset + b.DecompressedSize))
-                        || (b.DecompressedOffset <= (finalDataOffset + directoryInfoSize) && (finalDataOffset + directoryInfoSize) <= (b.DecompressedOffset + b.DecompressedSize)));
+                    var dataContainingBlocks = ContainingBlocks(blocksMeta, finalDataOffset, directoryInfoSize);
                     ThrowIfNot(dataContainingBlocks.Any());
 
                     using (MemoryStream finalDataStream = new(dataContainingBlocks.Sum(b => b.DecompressedSize)))
                     {
                         foreach (var block in dataContainingBlocks)
                         {
-                            finalDataStream.Write(bundleFileStream.ReadBlock(block));
+                            finalDataStream.Write(LoadBlock(bundleFileStream, block, blockCache));
                         }
                         // with the data available, find the "archive:/" as before, and count 20 bytes back
                         // (going forward is harder because amount of fields seem to vary for some of the bundles)
@@ -230,4 +230,21 @@ internal class MusicBundleParser(string bundlePath)
             throw new BundleParseException(_bundleFilename);
         }
     }
+
+    // TODO move to somewhere else?
+
+    private byte[] LoadBlock(Stream s, BundleBlockMeta meta, Dictionary<BundleBlockMeta, byte[]> cache)
+    {
+        if (cache.TryGetValue(meta, out var cached))
+        {
+            return cached;
+        }
+        cache[meta] = s.ReadBlock(meta);
+        return cache[meta];
+    }
+
+    private IEnumerable<BundleBlockMeta> ContainingBlocks(IEnumerable<BundleBlockMeta> blocks, long offset, long size)
+        => blocks.Where(b =>
+            (b.DecompressedOffset <= offset && offset <= (b.DecompressedOffset + b.DecompressedSize))
+            || (b.DecompressedOffset <= (offset + size) && (offset + size) <= (b.DecompressedOffset + b.DecompressedSize)));
 }
