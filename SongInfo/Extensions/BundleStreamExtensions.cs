@@ -5,6 +5,11 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using K4os.Compression.LZ4;
+
+using Bnfour.MuseDashMods.SongInfo.Data;
+using System.Diagnostics;
+
 namespace Bnfour.MuseDashMods.SongInfo.Extensions;
 
 /// <summary>
@@ -55,4 +60,28 @@ internal static class BundleStreamExtensions
 
     internal static long ReadLong(this Stream s)
         => Read(s, array => BinaryPrimitives.ReadInt64BigEndian(array.AsSpan()));
+
+    internal static byte[] ReadBlock(this Stream s, BundleBlockMeta meta)
+    {
+        // TODO throw something meaningful instead of asserts
+        var decompressedBuffer = new byte[meta.DecompressedSize];
+
+        s.Seek(meta.CompressedOffset, SeekOrigin.Begin);
+        if (meta.Flags == 3)
+        {
+            var compressedBuffer = new byte[meta.CompressedSize];
+            var bytesRead = s.Read(compressedBuffer, 0, compressedBuffer.Length);
+            Debug.Assert(bytesRead == compressedBuffer.Length);
+            var decompressedBytesWritten = LZ4Codec.Decode(compressedBuffer, 0, compressedBuffer.Length, decompressedBuffer, 0, decompressedBuffer.Length);
+            Debug.Assert(decompressedBytesWritten == decompressedBuffer.Length);
+        }
+        else
+        {
+            Debug.Assert(meta.Flags == 0);
+            var bytesRead = s.Read(decompressedBuffer, 0, decompressedBuffer.Length);
+            Debug.Assert(bytesRead == decompressedBuffer.Length);
+        }
+
+        return decompressedBuffer;
+    }
 }

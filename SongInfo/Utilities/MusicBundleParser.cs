@@ -9,6 +9,7 @@ using K4os.Compression.LZ4;
 using Bnfour.MuseDashMods.SongInfo.Extensions;
 using Bnfour.MuseDashMods.SongInfo.Exceptions;
 using Bnfour.MuseDashMods.SongInfo.Data;
+using System.Linq;
 
 namespace Bnfour.MuseDashMods.SongInfo.Utilities;
 
@@ -109,25 +110,54 @@ internal class MusicBundleParser(string bundlePath)
                 }
 
                 ThrowIfNot(directoryInfoOffset >= 0 && directoryInfoSize > 0);
-                // TODO load the directory info and parse it
+
+                // find the blocks that contain the DirectoryInfo bytes
+                // (one in most cases)
+                var directoryInfoContainingBlocks = blocksMeta.Where(b =>
+                    (b.DecompressedOffset <= directoryInfoOffset && directoryInfoOffset <= (b.DecompressedOffset + b.DecompressedSize))
+                    || (b.DecompressedOffset <= (directoryInfoOffset + directoryInfoSize) && (directoryInfoOffset + directoryInfoSize) <= (b.DecompressedOffset + b.DecompressedSize)));
+                ThrowIfNot(directoryInfoContainingBlocks.Any());
+
+                // offset to data start + offset to AudioClip's data from here
+                long finalDataOffset = 0;
+
+                using (MemoryStream directoryInfoStream = new(directoryInfoContainingBlocks.Sum(b => b.DecompressedSize)))
+                {
+                    foreach (var block in directoryInfoContainingBlocks)
+                    {
+                        directoryInfoStream.Write(bundleFileStream.ReadBlock(block));
+                    }
+                    directoryInfoStream.Seek(directoryInfoOffset - directoryInfoContainingBlocks.First().DecompressedOffset, SeekOrigin.Begin);
+
+                    var metaSize = directoryInfoStream.ReadInt();
+                    var directoryInfoActualSize = directoryInfoStream.ReadInt();
+                    ThrowIfNot(directoryInfoActualSize == directoryInfoSize);
+                    var version = directoryInfoStream.ReadInt();
+                    // matches Unity 2019.4
+                    ThrowIfNot(version == 21);
+                    // where the actual data for all assets start
+                    var dataOffset = directoryInfoStream.ReadInt();
+                    finalDataOffset += dataOffset;
+                    var endianFlag = directoryInfoStream.ReadByte();
+                    // the meta is always big endian, but the data itself is supposed to be little-endian
+                    ThrowIfNot(endianFlag == 0);
+                    // 3 bytes padding
+                    directoryInfoStream.Seek(3, SeekOrigin.Current);
+                    // TODO can't remember what exactly is skipped here
+                    var _ = directoryInfoStream.ReadString();
+                    directoryInfoStream.Seek(4, SeekOrigin.Current);
+                    // TODO what's this exactly?
+                    var tree = directoryInfoStream.ReadByte();
+                    ThrowIfNot(tree == 1);
+
+                    // SWITCH TO LITTLE-ENDIAN HAPPENS HERE
+
+                    // TODO load type data, find AudioClip -> offset
+                }
             }
             foreach (var meta in blocksMeta)
             {
-                var decompressedBuffer = new byte[meta.DecompressedSize];
-                if (meta.Flags == 3)
-                {
-                    var compressedBuffer = new byte[meta.CompressedSize];
-                    bytesRead = bundleFileStream.Read(compressedBuffer, 0, compressedBuffer.Length);
-                    ThrowIfNot(bytesRead == compressedBuffer.Length);
-                    decompressedBytesWritten = LZ4Codec.Decode(compressedBuffer, 0, compressedBuffer.Length, decompressedBuffer, 0, decompressedBuffer.Length);
-                    ThrowIfNot(decompressedBytesWritten == decompressedBuffer.Length);
-                }
-                else
-                {
-                    ThrowIfNot(meta.Flags == 0);
-                    bytesRead = bundleFileStream.Read(decompressedBuffer, 0, decompressedBuffer.Length);
-                    ThrowIfNot(bytesRead == decompressedBuffer.Length);
-                }
+                var decompressedBuffer = bundleFileStream.ReadBlock(meta);
                 var idx = decompressedBuffer.AsSpan().IndexOf(Pattern);
                 if (idx != -1)
                 {
