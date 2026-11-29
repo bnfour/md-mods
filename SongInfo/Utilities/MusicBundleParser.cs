@@ -63,9 +63,7 @@ internal class MusicBundleParser(string bundlePath)
             var blocksMeta = new List<BundleBlockMeta>();
             long compressedOffsetAccumulator = bundleFileStream.Position;
             long decompressedOffsetAccumulator = 0;
-            // TODO consider a struct for directory meta too
-            long directoryInfoOffset = -1;
-            long directoryInfoSize = -1;
+            (long offset, long size)? directoryInfoMeta = null;
 
             using (var metadataStream = new MemoryStream(decompressedMetadataBuffer))
             {
@@ -90,7 +88,6 @@ internal class MusicBundleParser(string bundlePath)
                 var directoryInfoCount = metadataStream.ReadInt();
                 for (int j = 0; j < directoryInfoCount; j++)
                 {
-                    // TODO the naming is meh as it clashes with the vars to keep search results defined before
                     var currentDirectoryInfoOffset = metadataStream.ReadLong();
                     var currentDirectoryInfoSize = metadataStream.ReadLong();
                     var currentDirectoryInfoFlags = metadataStream.ReadInt();
@@ -99,18 +96,17 @@ internal class MusicBundleParser(string bundlePath)
                     if (currentDirectoryInfoFlags == 4)
                     {
                         ThrowIfNot(currentDirectoryInfoOffset >= 0 && currentDirectoryInfoSize > 0);
-                        directoryInfoOffset = currentDirectoryInfoOffset;
-                        directoryInfoSize = currentDirectoryInfoSize;
+                        directoryInfoMeta = (currentDirectoryInfoOffset, currentDirectoryInfoSize);
 
                         break;
                     }
                 }
 
-                ThrowIfNot(directoryInfoOffset >= 0 && directoryInfoSize > 0);
+                ThrowIfNot(directoryInfoMeta != null && directoryInfoMeta.Value.offset >= 0 && directoryInfoMeta.Value.size > 0);
 
                 // find the blocks that contain the DirectoryInfo bytes
                 // (one in most cases)
-                var directoryInfoContainingBlocks = ContainingBlocks(blocksMeta, directoryInfoOffset, directoryInfoSize);
+                var directoryInfoContainingBlocks = ContainingBlocks(blocksMeta, directoryInfoMeta.Value.offset, directoryInfoMeta.Value.size);
                 ThrowIfNot(directoryInfoContainingBlocks.Any());
 
                 // offset to data start + offset to AudioClip's data from here
@@ -122,11 +118,11 @@ internal class MusicBundleParser(string bundlePath)
                     {
                         directoryInfoStream.Write(LoadBlock(bundleFileStream, block, blockCache));
                     }
-                    directoryInfoStream.Seek(directoryInfoOffset - directoryInfoContainingBlocks.First().DecompressedOffset, SeekOrigin.Begin);
+                    directoryInfoStream.Seek(directoryInfoMeta.Value.offset - directoryInfoContainingBlocks.First().DecompressedOffset, SeekOrigin.Begin);
 
                     var metaSize = directoryInfoStream.ReadInt();
                     var directoryInfoActualSize = directoryInfoStream.ReadInt();
-                    ThrowIfNot(directoryInfoActualSize == directoryInfoSize);
+                    ThrowIfNot(directoryInfoActualSize == directoryInfoMeta.Value.size);
                     var version = directoryInfoStream.ReadInt();
                     // matches Unity 2019.4
                     ThrowIfNot(version == 21);
@@ -187,7 +183,7 @@ internal class MusicBundleParser(string bundlePath)
                     }
 
                     // finally, we have the offset at which the AudioClip's meta is actually stored
-                    var dataContainingBlocks = ContainingBlocks(blocksMeta, finalDataOffset, directoryInfoSize);
+                    var dataContainingBlocks = ContainingBlocks(blocksMeta, finalDataOffset, directoryInfoMeta.Value.size);
                     ThrowIfNot(dataContainingBlocks.Any());
 
                     using (MemoryStream finalDataStream = new(dataContainingBlocks.Sum(b => b.DecompressedSize)))
