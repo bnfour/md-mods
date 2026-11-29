@@ -20,4 +20,6 @@ internal static class Constants
 
     // valid for 2019.4, i was told it's bigger in newer versions
     internal const int NodeSize = 32;
+
+    internal const int StandaloneWin64 = 19;
 }

@@ -134,16 +134,19 @@ internal class MusicBundleParser(string bundlePath)
                     ThrowIfNot(endianFlag == 0);
                     // 3 bytes padding
                     directoryInfoStream.Seek(3, SeekOrigin.Current);
-                    // TODO can't remember what exactly is skipped here
-                    directoryInfoStream.SkipString();
-                    directoryInfoStream.Seek(4, SeekOrigin.Current);
-                    // TODO what's this exactly?
-                    var tree = directoryInfoStream.ReadByte();
-                    ThrowIfNot(tree == 1);
 
                     // ====================================
                     // SWITCH TO LITTLE-ENDIAN HAPPENS HERE
                     // ====================================
+
+                    // unity version i'm too lazy to verify
+                    directoryInfoStream.SkipString();
+                    var platform = directoryInfoStream.ReadInt(true);
+                    ThrowIfNot(platform == Constants.StandaloneWin64);
+                    // indicates that the fields' schema is included
+                    // (single bytes do not have an endian)
+                    var enableTreeType = directoryInfoStream.ReadByte();
+                    ThrowIfNot(enableTreeType == 1);
 
                     var typeCount = directoryInfoStream.ReadInt(true);
                     int audioClipIndex = -1;
