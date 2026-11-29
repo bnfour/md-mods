@@ -6,9 +6,9 @@ using System.Linq;
 
 using K4os.Compression.LZ4;
 
+using Bnfour.MuseDashMods.SongInfo.Data;
 using Bnfour.MuseDashMods.SongInfo.Extensions;
 using Bnfour.MuseDashMods.SongInfo.Exceptions;
-using Bnfour.MuseDashMods.SongInfo.Data;
 
 namespace Bnfour.MuseDashMods.SongInfo.Utilities;
 

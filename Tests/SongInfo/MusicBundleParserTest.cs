@@ -13,7 +13,7 @@ public class MusicBundleParserTest
     {
         var rawDuration = new MusicBundleParser(bundlePath).GetDuration();
 
-        // raw duration data is 0x00872a40
+        // raw duration data is 0x00872a40, little-endian single
         Assert.Equal(2.6644f, rawDuration, 0.0001f);
     }
 }
