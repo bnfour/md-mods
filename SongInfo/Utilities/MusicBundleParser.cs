@@ -233,8 +233,15 @@ internal class MusicBundleParser(string bundlePath)
         {
             return cached;
         }
-        cache[meta] = s.ReadBlock(meta);
-        return cache[meta];
+        try
+        {
+            cache[meta] = s.ReadBlock(meta);
+            return cache[meta];
+        }
+        catch (BlockParseException)
+        {
+            throw new BundleParseException(_bundleFilename);
+        }
     }
 
     private IEnumerable<BundleBlockMeta> ContainingBlocks(IEnumerable<BundleBlockMeta> blocks, long offset, long size)

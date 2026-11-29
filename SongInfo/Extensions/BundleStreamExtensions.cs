@@ -8,7 +8,7 @@ using System.Text;
 using K4os.Compression.LZ4;
 
 using Bnfour.MuseDashMods.SongInfo.Data;
-using System.Diagnostics;
+using Bnfour.MuseDashMods.SongInfo.Exceptions;
 
 namespace Bnfour.MuseDashMods.SongInfo.Extensions;
 
@@ -76,7 +76,6 @@ internal static class BundleStreamExtensions
 
     internal static byte[] ReadBlock(this Stream s, BundleBlockMeta meta)
     {
-        // TODO throw something meaningful instead of asserts
         var decompressedBuffer = new byte[meta.DecompressedSize];
 
         s.Seek(meta.CompressedOffset, SeekOrigin.Begin);
@@ -84,17 +83,25 @@ internal static class BundleStreamExtensions
         {
             var compressedBuffer = new byte[meta.CompressedSize];
             var bytesRead = s.Read(compressedBuffer, 0, compressedBuffer.Length);
-            Debug.Assert(bytesRead == compressedBuffer.Length);
+            ThrowIfNot(bytesRead == compressedBuffer.Length);
             var decompressedBytesWritten = LZ4Codec.Decode(compressedBuffer, 0, compressedBuffer.Length, decompressedBuffer, 0, decompressedBuffer.Length);
-            Debug.Assert(decompressedBytesWritten == decompressedBuffer.Length);
+            ThrowIfNot(decompressedBytesWritten == decompressedBuffer.Length);
         }
         else
         {
-            Debug.Assert(meta.Flags == BundleBlockMeta.NoCompression);
+            ThrowIfNot(meta.Flags == BundleBlockMeta.NoCompression);
             var bytesRead = s.Read(decompressedBuffer, 0, decompressedBuffer.Length);
-            Debug.Assert(bytesRead == decompressedBuffer.Length);
+            ThrowIfNot(bytesRead == decompressedBuffer.Length);
         }
 
         return decompressedBuffer;
+    }
+
+    private static void ThrowIfNot(bool condition)
+    {
+        if (!condition)
+        {
+            throw new BlockParseException();
+        }
     }
 }
