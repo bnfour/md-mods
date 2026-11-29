@@ -64,6 +64,10 @@ internal class MusicBundleParser(string bundlePath)
             var blocksMeta = new List<BundleBlockMeta>();
             long compressedOffsetAccumulator = bundleFileStream.Position;
             long decompressedOffsetAccumulator = 0;
+            // TODO consider a struct for directory meta too
+            long directoryInfoOffset = -1;
+            long directoryInfoSize = -1;
+
             using (var metadataStream = new MemoryStream(decompressedMetadataBuffer))
             {
                 // skip hash (zeroed anyway?)
@@ -83,7 +87,29 @@ internal class MusicBundleParser(string bundlePath)
                     compressedOffsetAccumulator += blockCompressedSize;
                     decompressedOffsetAccumulator += blockDecompressedSize;
                 }
-                // find the DirectoryInfo
+                // find the DirectoryInfo containing the SerializedFile
+                var directoryInfoCount = metadataStream.ReadInt();
+                for (int j = 0; j < directoryInfoCount; j++)
+                {
+                    // TODO the naming is meh as it clashes with the vars to keep search results defined before
+                    var currentDirectoryInfoOffset = metadataStream.ReadLong();
+                    var currentDirectoryInfoSize = metadataStream.ReadLong();
+                    var currentDirectoryInfoFlags = metadataStream.ReadInt();
+                    // TODO bring SkipString from prototype project?
+                    var _ = metadataStream.ReadString();
+
+                    if (currentDirectoryInfoFlags == 4)
+                    {
+                        ThrowIfNot(currentDirectoryInfoOffset >= 0 && currentDirectoryInfoSize > 0);
+                        directoryInfoOffset = currentDirectoryInfoOffset;
+                        directoryInfoSize = currentDirectoryInfoSize;
+
+                        break;
+                    }
+                }
+
+                ThrowIfNot(directoryInfoOffset >= 0 && directoryInfoSize > 0);
+                // TODO load the directory info and parse it
             }
             foreach (var meta in blocksMeta)
             {
