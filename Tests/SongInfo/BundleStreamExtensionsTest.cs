@@ -56,6 +56,22 @@ public class BundleStreamExtensionsTest
         }
     }
 
+    [Fact]
+    public void SkipStringWorks()
+    {
+        stream.Write([
+            102, 79, 114, 83, 101, 78, 0,
+            70, 111, 82, 115, 69, 110, 0,
+            105, 39, 109, 32, 121, 111, 117, 114, 32, 110, 117, 109, 98, 101, 114, 32, 111, 110, 101, 32, 102, 97, 110
+        ]);
+        stream.Seek(0, SeekOrigin.Begin);
+
+        stream.SkipString();
+        stream.SkipString();
+
+        Assert.Equal("i'm your number one fan", stream.ReadString());
+    }
+
     [Theory]
     [InlineData(new byte[] { 0, 0 }, 0)]
     [InlineData(new byte[] { 0x00, 0x07 }, 7)]

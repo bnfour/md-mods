@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 
 using K4os.Compression.LZ4;
 
@@ -15,9 +14,6 @@ namespace Bnfour.MuseDashMods.SongInfo.Utilities;
 
 internal class MusicBundleParser(string bundlePath)
 {
-    // the actual duration float starts 20 bytes earlier
-    private static readonly byte[] Pattern = Encoding.ASCII.GetBytes("archive:/");
-
     // used to report parsing errors via exceptions
     private readonly string _bundleFilename = Path.GetFileName(bundlePath);
 
@@ -98,8 +94,7 @@ internal class MusicBundleParser(string bundlePath)
                     var currentDirectoryInfoOffset = metadataStream.ReadLong();
                     var currentDirectoryInfoSize = metadataStream.ReadLong();
                     var currentDirectoryInfoFlags = metadataStream.ReadInt();
-                    // TODO bring SkipString from prototype project?
-                    var _ = metadataStream.ReadString();
+                    metadataStream.SkipString();
 
                     if (currentDirectoryInfoFlags == 4)
                     {
@@ -144,7 +139,7 @@ internal class MusicBundleParser(string bundlePath)
                     // 3 bytes padding
                     directoryInfoStream.Seek(3, SeekOrigin.Current);
                     // TODO can't remember what exactly is skipped here
-                    var _ = directoryInfoStream.ReadString();
+                    directoryInfoStream.SkipString();
                     directoryInfoStream.Seek(4, SeekOrigin.Current);
                     // TODO what's this exactly?
                     var tree = directoryInfoStream.ReadByte();
@@ -159,18 +154,17 @@ internal class MusicBundleParser(string bundlePath)
                     for (int k = 0; k < typeCount; k++)
                     {
                         var clsId = directoryInfoStream.ReadInt(true);
-                        // TODO 83 = AudioClip, some kind of constants class?
-                        if (clsId == 83)
+                        if (clsId == Constants.ClsId.AudioClip)
                         {
                             audioClipIndex = k;
                         }
-                        // skip some info, MonoBehavior (clsId 114) has 16 more bytes of something
-                        directoryInfoStream.Seek(3 + 16 + (clsId == 114 ? 16 : 0), SeekOrigin.Current);
+                        // skip some info, MonoBehavior has 16 more bytes of data
+                        directoryInfoStream.Seek(3 + 16 + (clsId == Constants.ClsId.MonoBehavior ? 16 : 0), SeekOrigin.Current);
                         var nodeCount = directoryInfoStream.ReadInt(true);
                         var stringBufferSize = directoryInfoStream.ReadInt(true);
 
                         // skip nodes (32 bytes each), the entire buffer, and another 4 bytes
-                        directoryInfoStream.Seek(nodeCount * 32 + stringBufferSize + 4, SeekOrigin.Current);
+                        directoryInfoStream.Seek(nodeCount * Constants.NodeSize + stringBufferSize + 4, SeekOrigin.Current);
                     }
 
                     ThrowIfNot(audioClipIndex >= 0);
@@ -208,7 +202,7 @@ internal class MusicBundleParser(string bundlePath)
                         if (finalDataStream.TryGetBuffer(out var buffer))
                         {
                             var span = buffer.AsSpan();
-                            var index = span.IndexOf(Pattern);
+                            var index = span.IndexOf(Constants.Pattern);
                             // we're really sure we have this at offsets greater that 20,
                             // as we loaded all the blocks that hold this data
                             if (index >= 20)
