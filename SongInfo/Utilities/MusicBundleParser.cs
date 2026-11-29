@@ -8,6 +8,7 @@ using K4os.Compression.LZ4;
 
 using Bnfour.MuseDashMods.SongInfo.Extensions;
 using Bnfour.MuseDashMods.SongInfo.Exceptions;
+using Bnfour.MuseDashMods.SongInfo.Data;
 
 namespace Bnfour.MuseDashMods.SongInfo.Utilities;
 
@@ -59,8 +60,10 @@ internal class MusicBundleParser(string bundlePath)
 
             var decompressedBytesWritten = LZ4Codec.Decode(compressedMetadataBuffer, 0, compressedDataSize, decompressedMetadataBuffer, 0, decompressedDataSize);
             ThrowIfNot(decompressedBytesWritten == decompressedDataSize);
-            // read blocks metadata, skip dir info metadata
-            var blocksMeta = new List<(int decompressedSize, int compressedSize, short flags)>();
+            // read blocks metadata
+            var blocksMeta = new List<BundleBlockMeta>();
+            long compressedOffsetAccumulator = bundleFileStream.Position;
+            long decompressedOffsetAccumulator = 0;
             using (var metadataStream = new MemoryStream(decompressedMetadataBuffer))
             {
                 // skip hash (zeroed anyway?)
@@ -75,16 +78,19 @@ internal class MusicBundleParser(string bundlePath)
                     // LZ4HC or nothing, others are not supported
                     ThrowIfNot(blockFlags == 3 || blockFlags == 0);
 
-                    blocksMeta.Add((blockDecompressedSize, blockCompressedSize, blockFlags));
+                    blocksMeta.Add(new(compressedOffsetAccumulator, decompressedOffsetAccumulator, blockCompressedSize, blockDecompressedSize, blockFlags));
+
+                    compressedOffsetAccumulator += blockCompressedSize;
+                    decompressedOffsetAccumulator += blockDecompressedSize;
                 }
-                // we don't really care about directory info also present in metadata block
+                // find the DirectoryInfo
             }
-            foreach (var tuple in blocksMeta)
+            foreach (var meta in blocksMeta)
             {
-                var decompressedBuffer = new byte[tuple.decompressedSize];
-                if (tuple.flags == 3)
+                var decompressedBuffer = new byte[meta.DecompressedSize];
+                if (meta.Flags == 3)
                 {
-                    var compressedBuffer = new byte[tuple.compressedSize];
+                    var compressedBuffer = new byte[meta.CompressedSize];
                     bytesRead = bundleFileStream.Read(compressedBuffer, 0, compressedBuffer.Length);
                     ThrowIfNot(bytesRead == compressedBuffer.Length);
                     decompressedBytesWritten = LZ4Codec.Decode(compressedBuffer, 0, compressedBuffer.Length, decompressedBuffer, 0, decompressedBuffer.Length);
@@ -92,7 +98,7 @@ internal class MusicBundleParser(string bundlePath)
                 }
                 else
                 {
-                    ThrowIfNot(tuple.flags == 0);
+                    ThrowIfNot(meta.Flags == 0);
                     bytesRead = bundleFileStream.Read(decompressedBuffer, 0, decompressedBuffer.Length);
                     ThrowIfNot(bytesRead == decompressedBuffer.Length);
                 }
