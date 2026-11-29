@@ -66,6 +66,7 @@ internal static class BundleStreamExtensions
         => Read(s, array => BinaryPrimitives.ReadInt16BigEndian(array.AsSpan()));
 
     // all data in headers is big-endian, then it switches to little-endian mid DirectoryInfo
+    // thankfully, we only have to read ints from this point onward
     internal static int ReadInt(this Stream s, bool littleEndian = false)
         => Read(s, array => littleEndian
             ? BinaryPrimitives.ReadInt32LittleEndian(array.AsSpan())
@@ -74,6 +75,7 @@ internal static class BundleStreamExtensions
     internal static long ReadLong(this Stream s)
         => Read(s, array => BinaryPrimitives.ReadInt64BigEndian(array.AsSpan()));
 
+    // be careful to run it only on the outermost stream reading the file directly
     internal static byte[] ReadBlock(this Stream s, BundleBlockMeta meta)
     {
         var decompressedBuffer = new byte[meta.DecompressedSize];

@@ -14,8 +14,10 @@ internal static class Constants
     {
         internal const int AudioClip = 83;
 
+        // need to check for that one because it implies more data to skip
         internal const int MonoBehavior = 114;
     }
 
+    // valid for 2019.4, i was told it's bigger in newer versions
     internal const int NodeSize = 32;
 }

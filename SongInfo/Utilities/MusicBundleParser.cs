@@ -183,7 +183,11 @@ internal class MusicBundleParser(string bundlePath)
                     }
 
                     // finally, we have the offset at which the AudioClip's meta is actually stored
-                    var dataContainingBlocks = ContainingBlocks(blocksMeta, finalDataOffset, directoryInfoMeta.Value.size);
+                    // the data we're looking for should be near the offset
+                    // 512 bytes should be enough, there's asset name (variable length) and a handful of small fields
+                    // (ints, floats, this kind of thing) before the string we're searching for
+                    // surely half a kilobyte must be enough, right? right??
+                    var dataContainingBlocks = ContainingBlocks(blocksMeta, finalDataOffset, 512);
                     ThrowIfNot(dataContainingBlocks.Any());
 
                     using (MemoryStream finalDataStream = new(dataContainingBlocks.Sum(b => b.DecompressedSize)))
@@ -193,7 +197,8 @@ internal class MusicBundleParser(string bundlePath)
                             finalDataStream.Write(LoadBlock(bundleFileStream, block, blockCache));
                         }
                         // with the data available, find the "archive:/" as before, and count 20 bytes back
-                        // (going forward is harder because amount of fields seem to vary for some of the bundles)
+                        // (going forward from initial offset is harder
+                        // because amount of fields seem to vary for some of the bundles)
 
                         if (finalDataStream.TryGetBuffer(out var buffer))
                         {
@@ -221,7 +226,7 @@ internal class MusicBundleParser(string bundlePath)
         }
     }
 
-    // TODO move to somewhere else?
+    // TODO move to somewhere else and maybe even cover with tests?
 
     private byte[] LoadBlock(Stream s, BundleBlockMeta meta, Dictionary<BundleBlockMeta, byte[]> cache)
     {
