@@ -52,7 +52,7 @@ internal class MusicBundleParser(string bundlePath)
             // 0x43 = block and directory info combined, LZ4HC compression
             ThrowIfNot(flags == 0x43);
 
-            bundleFileStream.AlignTo0x10Forward();
+            bundleFileStream.AlignForward(0x10);
 
             var compressedMetadataBuffer = new byte[compressedDataSize];
             var bytesRead = bundleFileStream.Read(compressedMetadataBuffer, 0, compressedMetadataBuffer.Length);
@@ -152,28 +152,74 @@ internal class MusicBundleParser(string bundlePath)
 
                     // SWITCH TO LITTLE-ENDIAN HAPPENS HERE
 
-                    // TODO load type data, find AudioClip -> offset
-                }
-            }
-            foreach (var meta in blocksMeta)
-            {
-                var decompressedBuffer = bundleFileStream.ReadBlock(meta);
-                var idx = decompressedBuffer.AsSpan().IndexOf(Pattern);
-                if (idx != -1)
-                {
-                    // we might get giga unlucky -- the meta we're searching for
-                    // has a very slim chance to be spread between two blocks
-                    // (so far, none of the game's bundles had this)
-                    // while i do test for such cases, i have no plans to implement anything to mitigate this
-                    // until a vanilla game bundle is formed that way
-                    if (idx < 20)
+                    var typeCount = directoryInfoStream.ReadInt(true);
+                    int audioClipIndex = -1;
+                    for (int k = 0; k < typeCount; k++)
                     {
-                        throw new VeryUnluckyException("The duration float is in the previous block.", _bundleFilename);
+                        var clsId = directoryInfoStream.ReadInt(true);
+                        // TODO 83 = AudioClip, some kind of constants class?
+                        if (clsId == 83)
+                        {
+                            audioClipIndex = k;
+                        }
+                        // skip some info, MonoBehavior (clsId 114) has 16 more bytes of something
+                        directoryInfoStream.Seek(3 + 16 + (clsId == 114 ? 16 : 0), SeekOrigin.Current);
+                        var nodeCount = directoryInfoStream.ReadInt(true);
+                        var stringBufferSize = directoryInfoStream.ReadInt(true);
+
+                        // skip nodes (32 bytes each), the entire buffer, and another 4 bytes
+                        directoryInfoStream.Seek(nodeCount * 32 + stringBufferSize + 4, SeekOrigin.Current);
                     }
-                    return BinaryPrimitives.ReadSingleLittleEndian(decompressedBuffer.AsSpan()[(idx - 20)..(idx - 16)]);
+
+                    ThrowIfNot(audioClipIndex >= 0);
+
+                    var objectCount = directoryInfoStream.ReadInt(true);
+                    directoryInfoStream.AlignForward(4);
+                    for (int k = 0; k < objectCount; k++)
+                    {
+                        // we only care about index (to match against AudioClip's one)
+                        // and offset, all other data is ignored
+                        directoryInfoStream.Seek(8, SeekOrigin.Current);
+                        var objectOffset = directoryInfoStream.ReadInt(true);
+                        directoryInfoStream.Seek(4, SeekOrigin.Current);
+                        var objectIndex = directoryInfoStream.ReadInt(true);
+                        if (objectIndex == audioClipIndex)
+                        {
+                            finalDataOffset += objectOffset;
+                            break;
+                        }
+                    }
+
+                    // finally, we have the offset at which the AudioClip's meta is actually stored
+                    var dataContainingBlocks = blocksMeta.Where(b =>
+                        (b.DecompressedOffset <= finalDataOffset && finalDataOffset <= (b.DecompressedOffset + b.DecompressedSize))
+                        || (b.DecompressedOffset <= (finalDataOffset + directoryInfoSize) && (finalDataOffset + directoryInfoSize) <= (b.DecompressedOffset + b.DecompressedSize)));
+                    ThrowIfNot(dataContainingBlocks.Any());
+
+                    using (MemoryStream finalDataStream = new(dataContainingBlocks.Sum(b => b.DecompressedSize)))
+                    {
+                        foreach (var block in dataContainingBlocks)
+                        {
+                            finalDataStream.Write(bundleFileStream.ReadBlock(block));
+                        }
+                        // with the data available, find the "archive:/" as before, and count 20 bytes back
+                        // (going forward is harder because amount of fields seem to vary for some of the bundles)
+
+                        if (finalDataStream.TryGetBuffer(out var buffer))
+                        {
+                            var span = buffer.AsSpan();
+                            var index = span.IndexOf(Pattern);
+                            // we're really sure we have this at offsets greater that 20,
+                            // as we loaded all the blocks that hold this data
+                            if (index >= 20)
+                            {
+                                return BinaryPrimitives.ReadSingleLittleEndian(span[(index - 20)..(index - 16)]);
+                            }
+                        }
+                    }
                 }
             }
-            throw new VeryUnluckyException("Unable to locate the anchor string -- split between blocks?", _bundleFilename);
+            throw new VeryUnluckyException("Should literally never happen. WTF is going on?", _bundleFilename);
         }
     }
 

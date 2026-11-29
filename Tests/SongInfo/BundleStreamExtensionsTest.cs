@@ -14,7 +14,7 @@ public class BundleStreamExtensionsTest
         for (int i = 0; i < max; i++)
         {
             stream.Seek(i, SeekOrigin.Begin);
-            stream.AlignTo0x10Forward();
+            stream.AlignForward(0x10);
 
             Assert.Equal(0, stream.Position % 0x10);
             Assert.True(stream.Position >= i);

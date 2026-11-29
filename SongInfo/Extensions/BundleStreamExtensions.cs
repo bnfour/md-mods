@@ -32,12 +32,13 @@ internal static class BundleStreamExtensions
         return converter(buffer);
     }
 
-    internal static void AlignTo0x10Forward(this Stream s)
+    internal static void AlignForward(this Stream s, int position)
     {
+        // TODO validate input and test that
         var currentPosition = s.Position;
-        if (currentPosition % 16 != 0)
+        if (currentPosition % position != 0)
         {
-            s.Seek(16 - currentPosition % 16, SeekOrigin.Current);
+            s.Seek(position - currentPosition % position, SeekOrigin.Current);
         }
     }
 
@@ -55,8 +56,11 @@ internal static class BundleStreamExtensions
     internal static short ReadShort(this Stream s)
         => Read(s, array => BinaryPrimitives.ReadInt16BigEndian(array.AsSpan()));
 
-    internal static int ReadInt(this Stream s)
-        => Read(s, array => BinaryPrimitives.ReadInt32BigEndian(array.AsSpan()));
+    // all data in headers is big-endian, then it switches to little-endian mid DirectoryInfo
+    internal static int ReadInt(this Stream s, bool littleEndian = false)
+        => Read(s, array => littleEndian
+            ? BinaryPrimitives.ReadInt32LittleEndian(array.AsSpan())
+            : BinaryPrimitives.ReadInt32BigEndian(array.AsSpan()));
 
     internal static long ReadLong(this Stream s)
         => Read(s, array => BinaryPrimitives.ReadInt64BigEndian(array.AsSpan()));
