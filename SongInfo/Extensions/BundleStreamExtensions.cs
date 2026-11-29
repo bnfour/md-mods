@@ -34,7 +34,11 @@ internal static class BundleStreamExtensions
 
     internal static void AlignForward(this Stream s, int position)
     {
-        // TODO validate input and test that
+        if (position <= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(position), "Invalid position. Too small to meaningfully align.");
+        }
+
         var currentPosition = s.Position;
         if (currentPosition % position != 0)
         {

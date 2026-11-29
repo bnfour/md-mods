@@ -21,6 +21,15 @@ public class BundleStreamExtensionsTest
         }
     }
 
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AligningHasValidation(int position)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => stream.AlignForward(position));
+    }
+
     [Fact]
     public void ReadStringWorks()
     {
