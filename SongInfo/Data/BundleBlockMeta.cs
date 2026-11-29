@@ -20,4 +20,8 @@ internal readonly record struct BundleBlockMeta
     int CompressedSize,
     int DecompressedSize,
     short Flags
-);
+)
+{
+    internal const short NoCompression = 0;
+    internal const short LZ4HC = 3;
+}

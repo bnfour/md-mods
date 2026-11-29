@@ -1,3 +1,4 @@
+using Bnfour.MuseDashMods.SongInfo.Data;
 using Bnfour.MuseDashMods.SongInfo.Extensions;
 
 namespace Bnfour.MuseDashMods.Tests.SongInfo;
@@ -146,6 +147,39 @@ public class BundleStreamExtensionsTest
 
         stream.Seek(0, SeekOrigin.Begin);
         Assert.Throws<InvalidOperationException>(() => { var xdd = stream.ReadLong(); });
+    }
+
+    [Fact]
+    public void ReadBlockWorks()
+    {
+        // completely fabricated, in real usage it's also read from the file
+        var uncompressedMeta = new BundleBlockMeta(0x100, 0, 256, 256, BundleBlockMeta.NoCompression);
+        var compressedMeta = new BundleBlockMeta(0x200, 0x100, 17, 256, BundleBlockMeta.LZ4HC);
+
+        var uncompressedOriginal = new byte[256];
+        for (int i = 0; i < 256; i++)
+        {
+            uncompressedOriginal[i] = (byte)i;
+        }
+
+        using (StreamReader fileStreamReader = new("./Data/read-block-test-data.bin"))
+        {
+            var fileSteam = fileStreamReader.BaseStream;
+
+            var array = fileSteam.ReadBlock(uncompressedMeta);
+            Assert.Equal(uncompressedOriginal, array);
+            //   [sic]
+            var forens = fileSteam.ReadBlock(compressedMeta);
+            // a silly way to utilize the MemoryStream provided to all tests here
+            stream.Write(forens);
+            stream.Seek(0, SeekOrigin.Begin);
+            // 256 bytes of buffer = 36 × "forsen\0" + "fors"
+            for (int f = 0; f < 36; f++)
+            {
+                Assert.Equal("forsen", stream.ReadString());
+            }
+            Assert.Equal("fors", stream.ReadString());
+        }
     }
 
 }

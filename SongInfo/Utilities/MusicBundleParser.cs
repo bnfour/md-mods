@@ -79,7 +79,7 @@ internal class MusicBundleParser(string bundlePath)
                     var blockFlags = metadataStream.ReadShort();
 
                     // LZ4HC or nothing, others are not supported
-                    ThrowIfNot(blockFlags == 3 || blockFlags == 0);
+                    ThrowIfNot(blockFlags == BundleBlockMeta.LZ4HC || blockFlags == BundleBlockMeta.NoCompression);
 
                     blocksMeta.Add(new(compressedOffsetAccumulator, decompressedOffsetAccumulator, blockCompressedSize, blockDecompressedSize, blockFlags));
 

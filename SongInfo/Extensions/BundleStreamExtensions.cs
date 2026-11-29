@@ -80,7 +80,7 @@ internal static class BundleStreamExtensions
         var decompressedBuffer = new byte[meta.DecompressedSize];
 
         s.Seek(meta.CompressedOffset, SeekOrigin.Begin);
-        if (meta.Flags == 3)
+        if (meta.Flags == BundleBlockMeta.LZ4HC)
         {
             var compressedBuffer = new byte[meta.CompressedSize];
             var bytesRead = s.Read(compressedBuffer, 0, compressedBuffer.Length);
@@ -90,7 +90,7 @@ internal static class BundleStreamExtensions
         }
         else
         {
-            Debug.Assert(meta.Flags == 0);
+            Debug.Assert(meta.Flags == BundleBlockMeta.NoCompression);
             var bytesRead = s.Read(decompressedBuffer, 0, decompressedBuffer.Length);
             Debug.Assert(bytesRead == decompressedBuffer.Length);
         }
