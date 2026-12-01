@@ -101,20 +101,29 @@ public class BundleStreamExtensionsTest
     }
 
     [Theory]
-    [InlineData(new byte[] { 0, 0, 0, 0 }, 0)]
-    [InlineData(new byte[] { 0, 0, 0, 7 }, 7)]
-    [InlineData(new byte[] { 0x01, 0x23, 0x45, 0x67 }, 0x01234567)]
-    [InlineData(new byte[] { 0xc0, 0xde, 0xff, 0xff }, -1_059_127_297)]
-    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0xff }, -1)]
-    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0x01 }, -255)]
-    [InlineData(new byte[] { 0x7f, 0xff, 0xff, 0xfe }, int.MaxValue - 1)]
-    [InlineData(new byte[] { 0x80, 0x00, 0x00, 0x00 }, int.MinValue)]
-    public void ReadIntWorks(byte[] raw, int expected)
+    [InlineData(new byte[] { 0, 0, 0, 0 }, false, 0)]
+    [InlineData(new byte[] { 0, 0, 0, 7 }, false, 7)]
+    [InlineData(new byte[] { 0x01, 0x23, 0x45, 0x67 }, false, 0x01_23_45_67)]
+    [InlineData(new byte[] { 0xc0, 0xde, 0xff, 0xff }, false, -1_059_127_297)]
+    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0xff }, false, -1)]
+    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0x01 }, false, -255)]
+    [InlineData(new byte[] { 0x7f, 0xff, 0xff, 0xfe }, false, int.MaxValue - 1)]
+    [InlineData(new byte[] { 0x80, 0x00, 0x00, 0x00 }, false, int.MinValue)]
+    // endian switch
+    [InlineData(new byte[] { 0, 0, 0, 0 }, true, 0)]
+    [InlineData(new byte[] { 0, 0, 0, 7 }, true, 7 * 16_777_216)]
+    [InlineData(new byte[] { 0x01, 0x23, 0x45, 0x67 }, true, 0x67_45_23_01)]
+    [InlineData(new byte[] { 0xc0, 0xde, 0xff, 0xff }, true, -8512)]
+    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0xff }, true, -1)]
+    [InlineData(new byte[] { 0xff, 0xff, 0xff, 0x01 }, true, 0x01_ff_ff_ff)]
+    [InlineData(new byte[] { 0x7f, 0xff, 0xff, 0xfe }, true, -16_777_345)]
+    [InlineData(new byte[] { 0x80, 0x00, 0x00, 0x00 }, true, 128)]
+    public void ReadIntWorks(byte[] raw, bool isLittleEndian, int expected)
     {
         stream.Write(raw);
         stream.Seek(0, SeekOrigin.Begin);
 
-        Assert.Equal(expected, stream.ReadInt());
+        Assert.Equal(expected, stream.ReadInt(isLittleEndian));
     }
 
     [Theory]
