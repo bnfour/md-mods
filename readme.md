@@ -37,6 +37,9 @@ It will even scroll the selection screens for you.
 
 As you can see, the character and elfin switch UI and random mode toggle are moved to the top of the scoreboard panel; current character and elfin text is replaced with an icon.
 
+>[!TIP]
+>This mod's UI relies on Play Combination Configurator being enabled. For best results, please turn it on in Options → Play settings → Play Combination Configuration.
+
 ### Image override (advanced)
 If you don't like the provided default images on the buttons or the way they are scaled on your screen resolution, an override spritesheet can be provided to the mod to display.
 
