@@ -551,7 +551,7 @@ _tl;dr: uninstall, and remember: NO WARRANTIES_
 
 If you just want to play the game, removing the mods (and maybe the modloader itself) is always an option.
 - Please make sure you're using supported (**0.7.5**) version of MelonLoader.  
-[UI tweaks' tabular numbers](#tabular-numbers-in-scoreboard) are reported to have issues with older MelonLoader versions.
+[UI tweaks' tabular numbers](#tabular-numbers-in-scoreboard) are reported to have issues with older (prior to 0.7.0) MelonLoader versions.
 - Try to remove mods not from this repo.
 - Try to remove mods and/or modloader and check whether the vanilla game is broken too.
 
