@@ -37,6 +37,9 @@ It will even scroll the selection screens for you.
 
 As you can see, the character and elfin switch UI and random mode toggle are moved to the top of the scoreboard panel; current character and elfin text is replaced with an icon.
 
+>[!TIP]
+>This mod's UI relies on Play Combination Configurator being enabled. For best results, please turn it on in Options → Play settings → Play Combination Configuration.
+
 ### Image override (advanced)
 If you don't like the provided default images on the buttons or the way they are scaled on your screen resolution, an override spritesheet can be provided to the mod to display.
 
@@ -491,7 +494,7 @@ This is not a mod intended for using. Rather, it's a developmental test bed for 
 The project (as published) contains the bare minimum for a mod that is successfully loaded; it does nothing except posting a single message in the log.
 
 # Installation
-These are [MelonLoader](https://melonwiki.xyz/) mods. In order to run these, you need to have it installed. Currently, MelonLoader 0.7.3 is supported. While older version may work _(or not ¯\\\_(ツ)\_/¯)_, I won't fix an issue if it's not reproducible on the supported version.
+These are [MelonLoader](https://melonwiki.xyz/) mods. In order to run these, you need to have it installed. Currently, MelonLoader 0.7.5 is supported. While older version may work _(or not ¯\\\_(ツ)\_/¯)_, I won't fix an issue if it's not reproducible on the supported version.
 
 Once you have MelonLoader installed, drop the DLLs of desired mods into the `Mods` folder. Remove to uninstall. Some mods store configuration in MelonLoader's default configuration file, `UserData/MelonPreferences.cfg`. It's preserved regardless of mod install status. Remove the relevant section from the file to reset mod's configuration to default — it will be restored on the first run with the mod installed.
 
@@ -547,8 +550,8 @@ In case there is a breaking incompatibility with other mods, and it can be trace
 _tl;dr: uninstall, and remember: NO WARRANTIES_
 
 If you just want to play the game, removing the mods (and maybe the modloader itself) is always an option.
-- Please make sure you're using supported (**0.7.3**) version of MelonLoader.  
-[UI tweaks' tabular numbers](#tabular-numbers-in-scoreboard) are reported to have issues with older MelonLoader versions.
+- Please make sure you're using supported (**0.7.5**) version of MelonLoader.  
+[UI tweaks' tabular numbers](#tabular-numbers-in-scoreboard) are reported to have issues with older (prior to 0.7.0) MelonLoader versions.
 - Try to remove mods not from this repo.
 - Try to remove mods and/or modloader and check whether the vanilla game is broken too.
 
